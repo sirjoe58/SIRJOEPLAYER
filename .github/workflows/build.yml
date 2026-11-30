@@ -1,4 +1,4 @@
-name: Compila SirJoe Player (Windows e Android)
+name: Compila SirJoe Player
 
 on:
   push:
