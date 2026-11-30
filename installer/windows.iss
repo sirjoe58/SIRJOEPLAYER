@@ -33,4 +33,9 @@ Name: "{group}\Disinstalla SirJoe Player"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\SirJoe Player"; Filename: "{app}\sirjoe_player.exe"; Tasks: desktopicon
 
 [Run]
+; Permette al telefono di collegarsi al PC nella rete di casa (invio playlist con QR code)
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""SirJoe Player"" dir=in action=allow program=""{app}\sirjoe_player.exe"" enable=yes profile=any"; Flags: runhidden; Check: IsAdminInstallMode
 Filename: "{app}\sirjoe_player.exe"; Description: "Avvia SirJoe Player"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SirJoe Player"""; Flags: runhidden; RunOnceId: "TogliRegolaFirewall"; Check: IsAdminInstallMode

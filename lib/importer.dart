@@ -179,6 +179,14 @@ class Importer {
     return ImportResult(copied, skipped, failed, false);
   }
 
+  /// Avvisa Android dei nuovi brani (così li vedono anche le altre app).
+  static Future<void> notifyAndroid(List<String> paths) async {
+    if (!Platform.isAndroid || paths.isEmpty) return;
+    try {
+      await _android.invokeMethod('scanFiles', {'paths': paths});
+    } catch (_) {}
+  }
+
   // ---- Strumenti del sistema ----
 
   static Future<void> openFolder(String path) async {

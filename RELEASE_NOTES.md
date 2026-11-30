@@ -15,4 +15,5 @@ Lettore musicale semplice con playlist, equalizzatore e collegamento Bluetooth a
 - Equalizzatore a 10 bande con impostazioni pronte, velocità, timer di spegnimento, ReplayGain, gapless
 - Riprende da dove avevi lasciato
 - **Importa brani** (pulsante con la freccia in alto): da chiavetta USB/OTG o disco esterno, dal PC via Bluetooth o con cavo USB, da cartelle o singoli file. I brani vengono copiati nella cartella Musica → SirJoe Player, con la possibilità di creare subito una playlist
+- **Invia le playlist al telefono con il QR code**: sul PC scegli le playlist (Playlist → "Invia al telefono"), sul telefono inquadri il QR (Playlist → "Ricevi dal PC"): arrivano playlist e brani mancanti attraverso il Wi-Fi di casa
 - **Bluetooth**: sceglie il dispositivo predefinito e all'avvio si collega da solo, oppure chiede prima. Tutto modificabile nelle Impostazioni.

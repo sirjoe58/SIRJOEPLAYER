@@ -9,6 +9,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../playlists.dart';
 import 'common.dart';
+import 'link_screen.dart';
 
 class PlaylistsScreen extends StatelessWidget {
   const PlaylistsScreen({super.key});
@@ -53,6 +54,20 @@ class PlaylistsScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.only(bottom: 96),
             children: [
+              if (Platform.isAndroid)
+                ListTile(
+                  leading: const Icon(Icons.qr_code_scanner, size: 32),
+                  title: const Text('Ricevi dal PC (QR code)'),
+                  subtitle: const Text('Inquadra il QR mostrato da SirJoe Player sul PC'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiveFromPcScreen())),
+                )
+              else
+                ListTile(
+                  leading: const Icon(Icons.qr_code_2, size: 32),
+                  title: const Text('Invia al telefono (QR code)'),
+                  subtitle: const Text('Playlist e brani passano al telefono attraverso il Wi-Fi di casa'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SendToPhoneScreen())),
+                ),
               ListTile(
                 leading: const Icon(Icons.file_open),
                 title: const Text('Importa playlist (M3U)'),

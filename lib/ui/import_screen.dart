@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../app_state.dart';
 import '../importer.dart';
 import 'common.dart';
+import 'link_screen.dart';
 
 /// Schermata principale "Importa brani".
 class ImportScreen extends StatefulWidget {
@@ -150,6 +151,14 @@ class _ImportScreenState extends State<ImportScreen> {
 
           // ---- Bluetooth ----
           _Section(Platform.isAndroid ? 'Dal PC via Bluetooth' : 'Bluetooth', Icons.bluetooth),
+          if (Platform.isAndroid)
+            ListTile(
+              leading: const Icon(Icons.qr_code_scanner, size: 32),
+              title: const Text('Playlist dal PC con QR code'),
+              subtitle: const Text('Il modo più comodo: playlist e brani arrivano insieme via Wi-Fi'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiveFromPcScreen())),
+            ),
           if (Platform.isAndroid) ..._androidBluetooth() else ..._desktopBluetooth(),
 
           // ---- Cavo USB ----

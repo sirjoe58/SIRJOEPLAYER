@@ -45,6 +45,16 @@ class PlaylistStore extends ChangeNotifier {
     return pl;
   }
 
+  /// Crea la playlist o, se ne esiste già una con lo stesso nome, ne sostituisce i brani.
+  SavedPlaylist createOrReplace(String name, List<String> paths) {
+    final existing = items.where((x) => x.name == name).firstOrNull;
+    if (existing == null) return create(name, paths);
+    existing.paths = List.of(paths);
+    existing.updated = DateTime.now();
+    _save();
+    return existing;
+  }
+
   void rename(SavedPlaylist pl, String name) {
     pl.name = name.trim();
     pl.updated = DateTime.now();
