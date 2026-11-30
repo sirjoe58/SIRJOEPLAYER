@@ -17,12 +17,27 @@ import android.provider.Settings
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Risposta verso Flutter che può essere inviata una sola volta (le successive vengono ignorate). */
+private class OnceResult(private val r: MethodChannel.Result) : MethodChannel.Result {
+    private val done = AtomicBoolean(false)
+    override fun success(v: Any?) {
+        if (done.compareAndSet(false, true)) try { r.success(v) } catch (e: IllegalStateException) {}
+    }
+    override fun error(c: String, m: String?, d: Any?) {
+        if (done.compareAndSet(false, true)) try { r.error(c, m, d) } catch (e: IllegalStateException) {}
+    }
+    override fun notImplemented() {
+        if (done.compareAndSet(false, true)) try { r.notImplemented() } catch (e: IllegalStateException) {}
+    }
+}
 
 class MainActivity : AudioServiceActivity() {
     private val reqEnable = 4711
     private var a2dp: BluetoothA2dp? = null
     private var headset: BluetoothHeadset? = null
-    private var pendingEnable: MethodChannel.Result? = null
+    private val pendingEnable = mutableListOf<MethodChannel.Result>()
     private val handler = Handler(Looper.getMainLooper())
 
     private val adapter: BluetoothAdapter?
@@ -31,7 +46,8 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sirjoe/bluetooth")
-            .setMethodCallHandler { call, result ->
+            .setMethodCallHandler { call, raw ->
+                val result = OnceResult(raw)
                 try {
                     when (call.method) {
                         "isOn" -> {
@@ -115,18 +131,42 @@ class MainActivity : AudioServiceActivity() {
             }
         }
         // Da Android 13 serve la conferma dell'utente.
-        pendingEnable = result
-        @Suppress("DEPRECATION")
-        startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), reqEnable)
+        // Se la richiesta è già aperta non se ne apre un'altra: si aspetta la stessa risposta.
+        pendingEnable.add(result)
+        if (pendingEnable.size > 1) return
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), reqEnable)
+        } catch (e: Exception) {
+            finishEnable(false)
+        }
+    }
+
+    private fun finishEnable(ok: Boolean) {
+        val waiting = pendingEnable.toList()
+        pendingEnable.clear()
+        if (waiting.isEmpty()) return
+        if (ok) {
+            val ad = adapter
+            if (ad != null && ad.isEnabled) initProxies()
+            waiting.forEach { waitEnabled(it, 0) }
+        } else {
+            waiting.forEach { it.success(false) }
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        @Suppress("DEPRECATION")
-        super.onActivityResult(requestCode, resultCode, data)
+        try {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
+        } catch (e: IllegalStateException) {
+        }
         if (requestCode == reqEnable) {
-            val r = pendingEnable ?: return
-            pendingEnable = null
-            if (resultCode == RESULT_OK) waitEnabled(r, 0) else r.success(false)
+            // Se l'utente ha detto "No" (o Indietro) si risponde false, senza chiudere l'app.
+            try {
+                finishEnable(resultCode == RESULT_OK)
+            } catch (e: Exception) {
+            }
         }
     }
 

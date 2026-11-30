@@ -66,8 +66,19 @@ class AndroidBt extends BtBackend {
   @override
   Future<bool?> isOn() async => await _ch.invokeMethod<bool>('isOn');
 
+  Future<bool>? _turningOn;
+
+  /// Una sola richiesta di accensione alla volta: chi arriva dopo aspetta la stessa.
   @override
-  Future<bool> turnOn() async => (await _ch.invokeMethod<bool>('turnOn')) ?? false;
+  Future<bool> turnOn() => _turningOn ??= _doTurnOn().whenComplete(() => _turningOn = null);
+
+  Future<bool> _doTurnOn() async {
+    try {
+      return (await _ch.invokeMethod<bool>('turnOn')) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Future<List<BtDevice>> paired() async {
