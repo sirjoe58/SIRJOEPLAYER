@@ -26,6 +26,24 @@ case "$PLATFORM" in
     # Il lettore QR richiede almeno Android 7 (API 24).
     sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' android/app/build.gradle.kts 2>/dev/null || true
     sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/' android/app/build.gradle 2>/dev/null || true
+    # Firma fissa: la chiave arriva dai Secrets (variabile SJP_KEYSTORE), cosi' ogni
+    # nuova versione si installa sopra la precedente senza disinstallare.
+    cat >> android/app/build.gradle.kts <<'FIRMA'
+
+android {
+    signingConfigs {
+        getByName("debug") {
+            val ks = System.getenv("SJP_KEYSTORE")
+            if (ks != null && file(ks).exists()) {
+                storeFile = file(ks)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+}
+FIRMA
     # Alcuni plugin compilano con un SDK Android vecchio: si forza la versione 36.
     if [[ -f android/build.gradle.kts ]]; then
       cat >> android/build.gradle.kts <<'EOF'

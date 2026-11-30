@@ -52,6 +52,13 @@ jobs:
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
+      - name: Chiave di firma fissa (dai Secrets)
+        env:
+          KS_B64: ${{ secrets.SIRJOEPLAYER_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "::error::Manca il Secret SIRJOEPLAYER_KEYSTORE_B64"; exit 1; fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sjplayer.jks"
+          echo "SJP_KEYSTORE=$RUNNER_TEMP/sjplayer.jks" >> "$GITHUB_ENV"
       - name: Prepara progetto
         run: bash tool/prepare.sh android
       - name: Versione
