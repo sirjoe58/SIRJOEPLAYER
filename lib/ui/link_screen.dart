@@ -298,6 +298,13 @@ class _ReceiveFromPcScreenState extends State<ReceiveFromPcScreen> {
         library: app.library,
         store: app.playlists,
         ensureFolderInLibrary: app.ensureImportFolderInLibrary,
+        addFolders: (dirs) async {
+          final s = app.settings;
+          final add = dirs.where((d) => !s.folders.contains(d)).toList();
+          if (add.isEmpty) return;
+          s.folders = [...s.folders, ...add];
+          await s.save();
+        },
         onProgress: (db, tb, df, tf, c) => progress.value = (db, tb, df, tf, c),
         isCancelled: () => cancelled,
       );
@@ -311,8 +318,8 @@ class _ReceiveFromPcScreenState extends State<ReceiveFromPcScreen> {
         : '${r!.cancelled ? 'Trasferimento interrotto. ' : ''}'
             'Brani nuovi: ${r.newFiles}'
             '${r.alreadyThere > 0 ? '\nGià presenti: ${r.alreadyThere}' : ''}'
-            '${r.failed > 0 ? '\nNon ricevuti: ${r.failed}' : ''}'
-            '${r.playlistNames.isNotEmpty ? '\n\nPlaylist pronte: ${r.playlistNames.join(', ')}' : ''}';
+            '${r.failed > 0 ? '\nNon ricevuti: ${r.failed}\n(${r.lastError ?? ''})' : ''}'
+            '${r.playlistNames.isNotEmpty ? '\n\nPlaylist pronte: ${r.playlistNames.join(', ')}' : '\n\nNessuna playlist creata: nessun brano è arrivato.'}';
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(

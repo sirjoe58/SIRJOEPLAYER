@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'importer.dart';
 import 'library.dart';
@@ -236,7 +237,9 @@ class ReceiveResult {
   final int failed;
   final List<String> playlistNames;
   final bool cancelled;
-  const ReceiveResult(this.newFiles, this.alreadyThere, this.failed, this.playlistNames, this.cancelled);
+  final String? lastError;
+  const ReceiveResult(this.newFiles, this.alreadyThere, this.failed, this.playlistNames, this.cancelled,
+      [this.lastError]);
 }
 
 class LinkClient {
@@ -281,11 +284,18 @@ class LinkClient {
     required Library library,
     required PlaylistStore store,
     required Future<void> Function() ensureFolderInLibrary,
+    Future<void> Function(List<String>)? addFolders,
     void Function(int doneBytes, int totalBytes, int doneFiles, int totalFiles, String current)? onProgress,
     bool Function()? isCancelled,
   }) async {
     final dest = Directory(p.join(await Importer.destinationDir(), 'Dal PC'));
     await dest.create(recursive: true);
+    // Il file provvisorio va nella cartella dell'app: Android non accetta file non musicali
+    // (come "brano.mp3.part") dentro la cartella Musica.
+    final tmpDir = Directory(p.join((await getTemporaryDirectory()).path, 'ricezione'));
+    await tmpDir.create(recursive: true);
+    String? lastError;
+    final extraFolders = <String>{};
     final needed = <int>{for (final pl in chosen) ...pl.items}.toList()..sort();
     final byIndex = {for (final f in info.files) f.index: f};
     final total = needed.fold<int>(0, (s, i) => s + (byIndex[i]?.size ?? 0));
@@ -317,7 +327,7 @@ class LinkClient {
           n++;
         }
       }
-      final tmp = File('$target.part');
+      final tmp = File(p.join(tmpDir.path, 'brano_${f.index}.part'));
       try {
         final req = await _http.getUrl(Uri.parse('${info.baseUrl}/file/${f.index}'));
         final res = await req.close();
@@ -340,12 +350,26 @@ class LinkClient {
           cancelled = true;
           break;
         }
-        await tmp.rename(target);
+        // Copia nella cartella Musica (una rename non funziona tra cartelle di dischi diversi).
+        try {
+          await tmp.copy(target);
+        } on FileSystemException {
+          // Alcuni formati (es. video .webm/.mp4 con solo audio) Android non li accetta in Musica:
+          // vanno in Download/SirJoe Player/Dal PC, che resta nella libreria.
+          if (!Platform.isAndroid) rethrow;
+          final alt = Directory('/storage/emulated/0/Download/SirJoe Player/Dal PC');
+          await alt.create(recursive: true);
+          target = p.join(alt.path, p.basename(target));
+          await tmp.copy(target);
+          extraFolders.add(p.dirname(alt.path));
+        }
+        await tmp.delete();
         localPath[f.index] = target;
         newFiles++;
         doneBytes += f.size;
-      } catch (_) {
+      } catch (e) {
         failed++;
+        lastError = '$e';
         try {
           if (await tmp.exists()) await tmp.delete();
         } catch (_) {}
@@ -355,6 +379,7 @@ class LinkClient {
 
     // Libreria: i brani nuovi, con le informazioni (artista, genere, album) catalogate sul PC.
     await ensureFolderInLibrary();
+    if (extraFolders.isNotEmpty) await addFolders?.call(extraFolders.toList());
     final paths = localPath.values.toList();
     await library.addFiles(paths);
     final withTags = <Track>[];
@@ -380,7 +405,7 @@ class LinkClient {
       final req = await _http.getUrl(Uri.parse('${info.baseUrl}/done?n=$newFiles'));
       await (await req.close()).drain<void>();
     } catch (_) {}
-    return ReceiveResult(newFiles, already, failed, names, cancelled);
+    return ReceiveResult(newFiles, already, failed, names, cancelled, lastError);
   }
 
   void close() => _http.close(force: true);
